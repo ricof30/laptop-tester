@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laptop Test Report</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--fg:#1b1b1b;--mut:#666;--line:#ddd;--ok:#1a7f37;--warn:#b26b00;--bad:#c62828;--acc:#2457c5}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1f1f1f;--fg:#eee;--mut:#9a9a9a;--line:#333;--ok:#4cc36a;--warn:#e0a33a;--bad:#ff6b6b;--acc:#7aa2ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+main{max-width:960px;margin:0 auto;padding:16px}h1{margin:8px 0 2px}h2{margin:0 0 8px;font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.mut{color:var(--mut)}table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
+.tag{font-weight:700;font-size:12px;padding:2px 7px;border-radius:9px;color:#fff;white-space:nowrap}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.info{background:#888}
+.tip{font-size:13px;color:var(--mut)}button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--acc);color:#fff;cursor:pointer;margin:4px 4px 4px 0}
+#summary{font-size:17px;font-weight:600}
+.kb{display:flex;gap:10px;overflow-x:auto;padding:4px 0;--u:38px}.kb .main,.kb .np{display:flex;flex-direction:column;gap:4px}
+.kb .row{display:flex;gap:4px;height:var(--u)}.kb .row.fn{height:calc(var(--u)*.7)}.kb .col{display:flex;flex-direction:column;gap:2px}
+.k{flex:0 0 auto;display:grid;place-items:center;font:12px system-ui,sans-serif;border:1px solid var(--line);border-radius:5px;background:var(--bg);overflow:hidden;white-space:nowrap}
+.col .k{height:calc((var(--u) - 2px)/2)}.k.hit{background:var(--ok);color:#fff;border-color:var(--ok)}
+.np{display:grid!important;grid-template-columns:repeat(4,var(--u));grid-auto-rows:var(--u);gap:4px;align-content:end}.np .k{width:auto!important}
+@media (max-width:700px){.kb{--u:26px}.k{font-size:10px}}#pad{height:160px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;user-select:none}
+#overlay{position:fixed;inset:0;display:none;z-index:9;cursor:none}#overlay p{position:absolute;bottom:10px;width:100%;text-align:center;font:13px sans-serif;mix-blend-mode:difference;color:#fff}
+video{width:100%;max-width:420px;border-radius:8px;background:#000}meter{width:100%;height:22px}
+label{display:block;margin:4px 0}textarea{width:100%;min-height:70px;font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media print{button,video,#pad{display:none}}
+</style></head><body><main>
+<h1>Used Laptop Test Report</h1><div class="mut">Automatic checks ran /*WHEN*/</div>
+
+<div class="card"><div id="summary"></div><table id="auto"></table>
+<p class="tip">Full battery report: open <code>%TEMP%\LaptopTester\battery-report.html</code></p></div>
+
+<div class="card"><h2>1. Screen: dead pixels, brightness, backlight bleed</h2>
+<p class="mut">First set brightness to 100%. Click to go to the next color, Esc to exit. Look for dots that stay the wrong color, yellow/dark patches, and light leaking from the edges on black (do this in a dark spot).</p>
+<button onclick="screenTest()">Start full-screen test</button>
+<label><input type="checkbox"> No dead or stuck pixels</label><label><input type="checkbox"> Bright enough at 100% next to a window</label><label><input type="checkbox"> No big light leaks or patches</label></div>
+
+<div class="card"><h2>2. Keyboard</h2><p class="mut">Click here, then press every key once. Keys turn green. Gray ones were never pressed.</p>
+<p id="kbinfo" class="mut"></p><button onclick="setPad(!pad_on)" id="padbtn"></button>
+<div class="kb" id="keys"></div><p id="kcount" class="mut"></p>
+<p class="tip">F1-F12 not turning green? Hold Fn and press them. Brightness/volume keys are handled by the laptop itself, so check that the screen or volume changes instead. The Fn key itself never shows up here.</p>
+<label><input type="checkbox"> Every key works and none sticks</label><label><input type="checkbox"> Fn brightness and volume keys work</label></div>
+
+<div class="card"><h2>3. Touchpad</h2><div id="pad">Click, right-click, 2-finger scroll, pinch here</div><p id="padlog" class="mut"></p></div>
+
+<div class="card"><h2>4. Speakers</h2><button onclick="tone(-1)">Left</button><button onclick="tone(1)">Right</button><button onclick="tone(0)">Both</button>
+<p class="mut">Turn volume up. Listen for crackling or rattling.</p><label><input type="checkbox"> Both speakers clear</label></div>
+
+<div class="card"><h2>5. Webcam and microphone</h2><button onclick="media()">Start camera + mic</button><br>
+<video id="cam" autoplay muted playsinline></video><p>Mic level (talk):</p><meter id="lvl" max="1"></meter>
+<label><input type="checkbox"> Camera image is clear</label><label><input type="checkbox"> Mic bar moves when talking</label></div>
+
+<div class="card"><h2>6. Ports and the rest (do by hand)</h2>
+<label><input type="checkbox"> Each USB port reads a flash drive or phone</label><label><input type="checkbox"> HDMI shows on a TV/monitor</label>
+<label><input type="checkbox"> Headphone jack works</label><label><input type="checkbox"> Charger is original and charging starts right away</label>
+<label><input type="checkbox"> Hinges firm, no cracks, no missing screws</label><label><input type="checkbox"> Wi-Fi connects (use your phone hotspot)</label>
+<label><input type="checkbox"> Serial number in report matches the sticker</label>
+<p>Notes:</p><textarea></textarea><button onclick="print()">Save as PDF</button></div>
+</main>
+<div id="overlay"><p>click = next color · Esc = exit</p></div>
+<script>
+const data=/*DATA*/null;
+const tbl=document.getElementById('auto');
+if(!data){tbl.innerHTML='<tr><td>Automatic checks not run. Double-click Run-Tester.bat.</td></tr>'}
+else{let g='',n={ok:0,warn:0,bad:0};
+ for(const r of data){n[r.status]=(n[r.status]||0)+1;
+  if(r.group!==g){g=r.group;tbl.insertAdjacentHTML('beforeend',`<tr><td colspan=3><b>${g}</b></td></tr>`)}
+  const tr=document.createElement('tr');tr.innerHTML=`<td>${r.name}</td><td></td><td><span class="tag ${r.status}">${r.status.toUpperCase()}</span></td>`;
+  tr.children[1].textContent=r.value;if(r.tip)tr.children[1].insertAdjacentHTML('beforeend','<div class="tip"></div>'),tr.children[1].lastChild.textContent=r.tip;tbl.append(tr)}
+ const s=document.getElementById('summary');
+ s.textContent=n.bad?`${n.bad} problem(s) found, ${n.warn} to look at. Negotiate or walk away.`:n.warn?`No serious problems, ${n.warn} thing(s) to look at.`:'All automatic checks passed.';
+ s.style.color=n.bad?'var(--bad)':n.warn?'var(--warn)':'var(--ok)'}
+
+// screen
+const ov=document.getElementById('overlay');let ci=0;
+const cols=['#fff','#000','#f00','#0f0','#00f','#808080','linear-gradient(90deg,#000,#fff)'];
+function screenTest(){ci=0;ov.style.background=cols[0];ov.style.display='block';document.documentElement.requestFullscreen?.()}
+ov.onclick=()=>{ci++;if(ci>=cols.length)return closeScreen();ov.style.background=cols[ci]};
+function closeScreen(){ov.style.display='none';document.fullscreenElement&&document.exitFullscreen()}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)ov.style.display='none'});
+
+// keyboard
+// Laptop layout: [code, width in key units]. Labels come from Windows' real layout when the browser allows it.
+const kbInfo=/*KB*/null;
+const R=s=>s.split(' ').map(x=>{const[c,w]=x.split(':');return[c,+w||1]});
+const MAIN=[R('Escape F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Insert Delete'),
+ R('Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace:2'),
+ R('Tab:1.5 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash:1.5'),
+ R('CapsLock:1.8 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter:2.2'),
+ R('ShiftLeft:2.3 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight:2.7'),
+ R('ControlLeft:1.3 MetaLeft AltLeft Space:5.6 AltRight ControlRight ArrowLeft UPDOWN ArrowRight')];
+const FN_ROW_EXTRA=R('Home End PageUp PageDown'); // usually on the top row or behind Fn
+const NUMPAD='NumLock NumpadDivide NumpadMultiply NumpadSubtract Numpad7 Numpad8 Numpad9 NumpadAdd Numpad4 Numpad5 Numpad6 Numpad1 Numpad2 Numpad3 NumpadEnter Numpad0:2 NumpadDecimal'.split(' ');
+const NAMES={Escape:'Esc',Backquote:'`',Minus:'-',Equal:'=',Backspace:'⌫ Backspace',Tab:'Tab',BracketLeft:'[',BracketRight:']',Backslash:'\\',CapsLock:'Caps',Semicolon:';',Quote:"'",Enter:'Enter',ShiftLeft:'Shift',ShiftRight:'Shift',Comma:',',Period:'.',Slash:'/',ControlLeft:'Ctrl',ControlRight:'Ctrl',MetaLeft:'⊞',AltLeft:'Alt',AltRight:'Alt',Space:'',ArrowLeft:'◀',ArrowUp:'▲',ArrowDown:'▼',ArrowRight:'▶',Insert:'Ins',Delete:'Del',PageUp:'PgUp',PageDown:'PgDn',NumLock:'Num',NumpadDivide:'/',NumpadMultiply:'*',NumpadSubtract:'-',NumpadAdd:'+',NumpadEnter:'Enter',NumpadDecimal:'.'};
+let labels=new Map(),pad_on=kbInfo?kbInfo.numpad:true;const hit=new Set();let codes=[];
+const kd=document.getElementById('keys');
+const lab=c=>(labels.get(c)||'').toUpperCase()||NAMES[c]||c.replace(/^(Key|Digit|Numpad)/,'');
+const key=(c,w=1)=>`<span class="k${hit.has(c)?' hit':''}" id="k_${c}" style="width:calc(var(--u)*${w} + ${(w-1)*4}px)">${lab(c)}</span>`;
+function draw(){codes=[];let h='<div class="main">';
+ MAIN.forEach((row,i)=>{h+=`<div class="row${i==0?' fn':''}">`;
+  for(const[c,w]of row){if(c==='UPDOWN'){h+=`<span class="col">${key('ArrowUp')}${key('ArrowDown')}</span>`;codes.push('ArrowUp','ArrowDown')}else{h+=key(c,w);codes.push(c)}}
+  h+='</div>'});
+ h+='<div class="row fn">'+FN_ROW_EXTRA.map(([c])=>(codes.push(c),key(c))).join('')+'<span class="mut" style="align-self:center;font-size:12px">&nbsp;may need Fn</span></div></div>';
+ if(pad_on){h+='<div class="np">';for(const x of NUMPAD){const[c,w]=x.split(':');codes.push(c);
+  h+=key(c).replace('style="',`style="${c==='NumpadAdd'||c==='NumpadEnter'?'grid-row:span 2;':''}${w?'grid-column:span 2;':''}`)}h+='</div>'}
+ kd.innerHTML=h;
+ document.getElementById('padbtn').textContent=pad_on?'This laptop has no number pad':'This laptop has a number pad';count()}
+function setPad(v){pad_on=v;draw()}
+function count(){document.getElementById('kcount').textContent=`${codes.filter(c=>hit.has(c)).length} of ${codes.length} keys pressed`}
+document.getElementById('kbinfo').textContent=kbInfo?`Detected: ${kbInfo.model}${kbInfo.inches?`, ${kbInfo.inches}" screen`:''} → ${kbInfo.numpad?'with':'without'} number pad (guessed from screen size).`:'';
+draw();
+navigator.keyboard?.getLayoutMap?.().then(m=>{labels=m;draw()}).catch(()=>{});
+document.addEventListener('keydown',e=>{if(ov.style.display==='block'){if(e.key==='Escape')closeScreen();else ov.onclick();return}
+ if(e.code!=='F11'&&e.code!=='F12')e.preventDefault();hit.add(e.code);document.getElementById('k_'+e.code)?.classList.add('hit');
+ count()});
+
+// touchpad
+const pad=document.getElementById('pad'),pl=document.getElementById('padlog'),seen=new Set();
+const log=t=>{seen.add(t);pl.textContent='Working: '+[...seen].join(', ')};
+pad.addEventListener('click',()=>log('left click'));pad.addEventListener('contextmenu',e=>{e.preventDefault();log('right click')});
+pad.addEventListener('wheel',e=>{e.preventDefault();log(e.ctrlKey?'pinch zoom':'2-finger scroll')},{passive:false});
+
+// speakers
+let ac;function tone(pan){ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner();
+ o.frequency.value=440;p.pan.value=pan;g.gain.setValueAtTime(.3,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+1.2);
+ o.connect(g).connect(p).connect(ac.destination);o.start();o.stop(ac.currentTime+1.2)}
+
+// camera + mic
+async function media(){try{const s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});document.getElementById('cam').srcObject=s;
+ ac=ac||new AudioContext();const an=ac.createAnalyser();ac.createMediaStreamSource(s).connect(an);const buf=new Float32Array(an.fftSize),m=document.getElementById('lvl');
+ (function f(){an.getFloatTimeDomainData(buf);m.value=Math.min(1,Math.sqrt(buf.reduce((a,v)=>a+v*v,0)/buf.length)*6);requestAnimationFrame(f)})()}
+ catch(e){alert('Camera/mic blocked or missing: '+e.message+'\nAlso check the camera privacy shutter and Windows Settings > Privacy.')}}
+</script></body></html>
