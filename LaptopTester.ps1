@@ -79,6 +79,70 @@ if (Test-Path $bxml) {
     }
 }
 
+# --- Battery usage: runtime, last charge, battery-only sessions (from the same battery report) ---
+function Format-Span($t) { '{0} h {1:00} min' -f [math]::Floor($t.TotalHours), $t.Minutes }
+function Format-When($t) { $t.ToString('MMM d, h:mm tt') }
+function Get-Pct($e) { if ([double]$e.FullChargeCapacity -gt 0) { [double]$e.ChargeCapacity / [double]$e.FullChargeCapacity * 100 } else { 0 } }
+function Get-RuntimeStatus($t) { if ($t.TotalHours -ge 4) { 'ok' } elseif ($t.TotalHours -ge 2.5) { 'warn' } else { 'bad' } }
+$bx = if (Test-Path $bxml) { [xml](Get-Content $bxml -Raw) }
+if ($bx -and $bats[0]) {
+    # Windows' own estimate, based on how this laptop was recently used unplugged
+    $run = [TimeSpan]::Zero
+    $est = "$($bx.BatteryReport.RuntimeEstimates.FullChargeCapacity.ActiveRuntime)"
+    if ($est) { $run = [System.Xml.XmlConvert]::ToTimeSpan($est) }
+    if ($run.TotalMinutes -lt 1) {
+        $hist = @($bx.BatteryReport.History.HistoryEntry | Where-Object { $_.EstimatedFullChargeActiveTime -and $_.EstimatedFullChargeActiveTime -ne 'PT0S' })
+        if ($hist.Count) { $run = [System.Xml.XmlConvert]::ToTimeSpan($hist[-1].EstimatedFullChargeActiveTime) }
+    }
+    if ($run.TotalMinutes -ge 1) {
+        $toLow = [TimeSpan]::FromMinutes($run.TotalMinutes * 0.9)  # Windows warns about low battery at 10% by default
+        Add-Result 'Battery' 'Runtime (Windows estimate)' "100% to 0%: about $(Format-Span $run); to low battery (10%): about $(Format-Span $toLow)" (Get-RuntimeStatus $run) 'Based on how the seller used it unplugged. Gaming or video editing makes it look shorter.'
+    } else { Add-Result 'Battery' 'Runtime (Windows estimate)' 'Not enough unplugged use recorded' 'info' 'Ask to use it unplugged for a while.' }
+
+    # Plug/unplug events from the last 3 days
+    $usage = @($bx.BatteryReport.RecentUsage.UsageEntry | Sort-Object { [datetime]$_.LocalTimestamp })
+    if ($usage.Count) {
+        $now = Get-Date
+        $nowPct = (Get-CimInstance Win32_Battery | Select-Object -First 1).EstimatedChargeRemaining
+        $sessions = New-Object System.Collections.Generic.List[object]
+        $cur = $null
+        for ($i = 0; $i -lt $usage.Count; $i++) {
+            $e = $usage[$i]; $t = [datetime]$e.LocalTimestamp
+            $next = if ($i + 1 -lt $usage.Count) { $usage[$i + 1] } else { $null }
+            $tEnd = if ($next) { [datetime]$next.LocalTimestamp } else { $now }
+            if ($e.Ac -eq '0') {
+                if (-not $cur) { $cur = [pscustomobject]@{ Start = $t; End = $t; StartPct = (Get-Pct $e); EndPct = 0; Active = [TimeSpan]::Zero }; $sessions.Add($cur) }
+                if ($e.EntryType -eq 'Active') { $cur.Active += ($tEnd - $t) }  # sleep on battery is not counted as use
+                $cur.End = $tEnd
+                $cur.EndPct = if ($next) { Get-Pct $next } elseif ($null -ne $nowPct) { [double]$nowPct } else { Get-Pct $e }
+            } else { $cur = $null }
+        }
+
+        if ($usage[-1].Ac -eq '1') { Add-Result 'Battery' 'Last charge' "Plugged in now (since $(Format-When ([datetime]$usage[-1].LocalTimestamp))), battery at $nowPct%" }
+        elseif ($sessions.Count) {
+            $s = $sessions[-1]
+            Add-Result 'Battery' 'Last charge' ("Last unplugged on {0} ({1} ago) at {2:N0}%" -f (Format-When $s.Start), (Format-Span ($now - $s.Start)), $s.StartPct)
+        }
+
+        $used = @($sessions | Where-Object { $_.Active.TotalMinutes -ge 1 })
+        if ($used.Count) {
+            $list = ($used | Select-Object -Last 5 | ForEach-Object {
+                $endText = if ($_.End.Date -eq $_.Start.Date) { $_.End.ToString('h:mm tt') } else { Format-When $_.End }
+                "{0} to {1}: {2} of use, {3:N0}% to {4:N0}%" -f (Format-When $_.Start), $endText, (Format-Span $_.Active), $_.StartPct, $_.EndPct
+            }) -join ' | '
+            Add-Result 'Battery' 'Battery-only sessions' $list
+            $totalActive = [TimeSpan]::FromMinutes(($used | ForEach-Object { $_.Active.TotalMinutes } | Measure-Object -Sum).Sum)
+            $totalDrop = ($used | ForEach-Object { [math]::Max(0, $_.StartPct - $_.EndPct) } | Measure-Object -Sum).Sum
+            $detail = "{0} session(s), {1} of use, {2:N0}% of the battery used" -f $used.Count, (Format-Span $totalActive), $totalDrop
+            if ($totalDrop -ge 10) {
+                # measured from real use: a cross-check on the Windows estimate
+                $full = [TimeSpan]::FromHours($totalActive.TotalHours / ($totalDrop / 100))
+                Add-Result 'Battery' 'Battery-only use (3 days)' "$detail. At that rate a full charge lasts about $(Format-Span $full)" (Get-RuntimeStatus $full)
+            } else { Add-Result 'Battery' 'Battery-only use (3 days)' "$detail - too little to measure" 'info' }
+        } else { Add-Result 'Battery' 'Battery-only use (3 days)' 'Not used on battery in the last 3 days' 'info' 'Ask to test it unplugged.' }
+    }
+}
+
 # --- Hardware problems ---
 $bad = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Status -in 'Error', 'Degraded', 'Unknown' })
 if ($bad.Count) { Add-Result 'Hardware' 'Devices with problems' (($bad | ForEach-Object { $_.FriendlyName }) -join '; ') 'warn' 'Missing driver or broken part. Ask the seller.' }
